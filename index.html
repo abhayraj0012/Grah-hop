@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<title>Grah Hop – Orbit Game</title>
+<meta name="claude:search" content="Grah Hop is a one-tap arcade game. You are a small planet circling a sun on two orbits; tap to hop between the inner and outer orbit, collect stars and dodge drifting rocks. Dark space look with glowing rings. Similar to orbit-hopping and reflex arcade games.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#0d0b1f;--ink:#f3ecff;--gold:#ffc857;--rock:#ff5d73;--ring:#3a3470;--me:#5ef2d6;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:"Trebuchet MS",Verdana,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#hud{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:16px;right:16px;display:flex;justify-content:space-between;font-size:20px;pointer-events:none}
+#hud b{color:var(--gold)}
+#ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(13,11,31,.72)}
+#ov h1{font-size:54px;margin:0 0 8px;letter-spacing:2px;color:var(--me);text-shadow:0 0 24px var(--me)}
+#ov p{max-width:300px;line-height:1.5;margin:6px 0;color:#cfc6ee}
+#go{margin-top:18px;font:inherit;font-size:22px;padding:14px 38px;border-radius:40px;border:0;background:var(--gold);color:#241c00;font-weight:700}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud" class="hide"><span>Score <b id="sc">0</b></span><span id="lv">♥♥♥</span><span>Best <b id="bs">0</b></span></div>
+<div id="ov">
+  <h1 id="ttl">GRAH HOP</h1>
+  <p id="msg">Aap ek chhota grah ho. Screen par tap karke andar ya bahar wali kaksha me hop karo.</p>
+  <p>⭐ tara lo, 🪨 patthar se bacho. Jitne tare lagatar lo, utna combo!</p>
+  <button id="go">Khelo</button>
+</div>
+<script>
+const cv=document.getElementById('c'),cx=cv.getContext('2d');
+const $=id=>document.getElementById(id);
+let W,H,CX,CY,R=[0,0],S=1;
+function rs(){const d=devicePixelRatio||1;W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;cx.setTransform(d,0,0,d,0,0);CX=W/2;CY=H/2;const m=Math.min(W,H);R=[m*.2,m*.38];S=m/400}
+addEventListener('resize',rs);rs();
+let best=0;try{best=+localStorage.getItem('kaksha-best')||0}catch(e){}
+$('bs').textContent=best;
+let mode='start',p,obs,stars,parts,score,combo,lives,t,nextOb,nextSt,inv,shake;
+function reset(){p={a:-Math.PI/2,r:R[0],ring:0,tr:[]};obs=[];stars=[];parts=[];score=0;combo=1;lives=3;t=0;nextOb=1.2;nextSt=.6;inv=0;shake=0}
+function start(){reset();mode='play';$('ov').classList.add('hide');$('hud').classList.remove('hide');draw_hud()}
+function hearts(){return '♥'.repeat(lives)+'♡'.repeat(3-lives)}
+function draw_hud(){$('sc').textContent=score;$('lv').textContent=hearts();$('bs').textContent=Math.max(best,score)}
+function hop(){if(mode==='play')p.ring^=1}
+addEventListener('pointerdown',e=>{if(e.target.id==='go')return;hop()});
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();mode==='play'?hop():start()}});
+$('go').addEventListener('click',start);
+function pos(a,r){return[CX+Math.cos(a)*r,CY+Math.sin(a)*r]}
+function burst(x,y,col,n){for(let i=0;i<n;i++){const a=Math.random()*6.28,s=40+Math.random()*120;parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:.6,col})}}
+function far(){let a;do{a=Math.random()*6.28}while(Math.abs(Math.atan2(Math.sin(a-p.a),Math.cos(a-p.a)))<1.3);return a}
+function over(){mode='over';if(score>best){best=score;try{localStorage.setItem('kaksha-best',best)}catch(e){}}
+ $('ttl').textContent='Khatam!';$('msg').textContent='Aapka score: '+score+'  |  Best: '+best;$('go').textContent='Phir se khelo';$('ov').classList.remove('hide');$('hud').classList.add('hide')}
+let last=performance.now();
+function loop(n){const dt=Math.min(.05,(n-last)/1000);last=n;if(mode==='play')upd(dt);draw();requestAnimationFrame(loop)}
+function upd(dt){
+ t+=dt;inv=Math.max(0,inv-dt);shake=Math.max(0,shake-dt);
+ p.a+=Math.min(3.2,1.5+score*.004)*dt;
+ p.r+=(R[p.ring]-p.r)*Math.min(1,dt*14);
+ const[px,py]=pos(p.a,p.r);p.tr.push([px,py]);if(p.tr.length>22)p.tr.shift();
+ nextOb-=dt;if(nextOb<=0){nextOb=Math.max(.55,1.6-t*.02);const w=(.5+Math.random()*.9)*(Math.random()<.5?-1:1);obs.push({ring:Math.random()<.5?0:1,a:far(),w,age:0,life:9})}
+ nextSt-=dt;if(nextSt<=0){nextSt=1.1;if(stars.length<4)stars.push({ring:Math.random()<.5?0:1,a:far(),age:0,life:6})}
+ for(const o of obs){o.age+=dt;o.a+=o.w*dt}
+ for(const s of stars)s.age+=dt;
+ obs=obs.filter(o=>o.age<o.life);
+ for(const o of obs){if(o.age<.8||inv>0)continue;const[ox,oy]=pos(o.a,R[o.ring]);if(Math.hypot(ox-px,oy-py)<(11+11)*S){lives--;combo=1;inv=1.3;shake=.3;burst(px,py,'#ff5d73',22);if(lives<=0){burst(px,py,'#5ef2d6',40);draw_hud();over();return}}}
+ stars=stars.filter(s=>{if(s.age>s.life)return false;const[sx,sy]=pos(s.a,R[s.ring]);if(Math.hypot(sx-px,sy-py)<(13+11)*S){score+=10*combo;combo=Math.min(combo+1,8);burst(sx,sy,'#ffc857',14);return false}return true});
+ for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;q.l-=dt}parts=parts.filter(q=>q.l>0);
+ draw_hud()}
+function draw(){
+ cx.fillStyle='rgba(13,11,31,.35)';cx.fillRect(0,0,W,H);
+ cx.save();if(shake>0)cx.translate((Math.random()-.5)*10,(Math.random()-.5)*10);
+ for(let i=0;i<2;i++){cx.beginPath();cx.arc(CX,CY,R[i],0,6.283);cx.strokeStyle='#3a3470';cx.lineWidth=2;cx.stroke()}
+ const g=cx.createRadialGradient(CX,CY,0,CX,CY,R[0]*.7);g.addColorStop(0,'#fff3b0');g.addColorStop(.4,'#ffc857');g.addColorStop(1,'rgba(255,200,87,0)');
+ cx.fillStyle=g;cx.beginPath();cx.arc(CX,CY,R[0]*(.55+Math.sin(performance.now()/400)*.03),0,6.283);cx.fill();
+ if(mode==='play'||mode==='over'){
+  for(const s of stars){const[x,y]=pos(s.a,R[s.ring]);const f=s.life-s.age<1.5&&Math.floor(s.age*8)%2?.3:1;cx.globalAlpha=f;cx.fillStyle='#ffc857';cx.font=(26*S)+'px serif';cx.textAlign='center';cx.textBaseline='middle';cx.fillText('⭐',x,y);cx.globalAlpha=1}
+  for(const o of obs){const[x,y]=pos(o.a,R[o.ring]);cx.globalAlpha=o.age<.8?.25+Math.sin(o.age*20)*.1:1;cx.fillStyle='#ff5d73';cx.beginPath();for(let k=0;k<7;k++){const a=k/7*6.283+o.age,r=(k%2?9:13)*S;cx.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r)}cx.closePath();cx.fill();cx.globalAlpha=1}
+  if(p){for(let i=0;i<p.tr.length;i++){cx.globalAlpha=i/p.tr.length*.5;cx.fillStyle='#5ef2d6';cx.beginPath();cx.arc(p.tr[i][0],p.tr[i][1],(i/p.tr.length)*9*S,0,6.283);cx.fill()}cx.globalAlpha=1;
+   if(mode==='play'){const[x,y]=pos(p.a,p.r);if(inv<=0||Math.floor(inv*12)%2){cx.shadowColor='#5ef2d6';cx.shadowBlur=18;cx.fillStyle='#5ef2d6';cx.beginPath();cx.arc(x,y,10*S,0,6.283);cx.fill();cx.shadowBlur=0}}}
+  if(mode==='play'&&combo>1){cx.fillStyle='#ffc857';cx.font='bold '+(22*S)+'px sans-serif';cx.textAlign='center';cx.fillText('Combo x'+combo,CX,H-60)}
+ }
+ for(const q of parts){cx.globalAlpha=Math.max(0,q.l/.6);cx.fillStyle=q.col;cx.fillRect(q.x,q.y,4,4)}cx.globalAlpha=1;
+ cx.restore()}
+reset();requestAnimationFrame(loop);
+</script>
+</body>
+</html>
